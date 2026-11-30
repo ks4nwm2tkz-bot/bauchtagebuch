@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bauch- und Zyklustagebuch</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bauchtagebuch">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#fbfafc">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+/* VOICE: ruhig, privat, freundlich-klinisch – ein Tagebuch für die Hosentasche
+   IDEA: das Symptomtagebuch aus der Sprechstunde, als kleine App
+   PICTURE: die Eingabe selbst; Kalender als Wärmekarte; Schmerzprofil über den Zyklus
+   COLOUR+TYPE: Weiss bzw. Nacht, Pflaume führt, Rot nur für Blutung, Blau für Eisprung; Systemschrift
+   LAYOUT: eine Spalte, Karten, feste Leiste unten mit vier Bereichen */
+:root{--bg:#fbfafc;--card:#fff;--ink:#1d1a22;--mut:#6b6374;--line:#e6e1ea;--pri:#6a2c63;--onpri:#fff;--priS:#f4e9f2;--red:#d23a52;--redS:#fbe3e7;--blue:#2b74ad;--blueS:#e3eef8;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#121016;--card:#1c1921;--ink:#eee9f2;--mut:#a69daf;--line:#2f2936;--pri:#d9a0cd;--onpri:#1d1a22;--priS:#33222f;--red:#f2687d;--redS:#3d1d25;--blue:#76b8e8;--blueS:#172b3b;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#121016;--card:#1c1921;--ink:#eee9f2;--mut:#a69daf;--line:#2f2936;--pri:#d9a0cd;--onpri:#1d1a22;--priS:#33222f;--red:#f2687d;--redS:#3d1d25;--blue:#76b8e8;--blueS:#172b3b;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow-x:clip;padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+body.noscroll{overflow:hidden}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(env(safe-area-inset-top) + 10px) max(16px,env(safe-area-inset-left)) 10px;border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:baseline;justify-content:space-between;gap:8px;max-width:640px;margin:0 auto}
+h1{font-size:22px;line-height:1.1;margin:0}
+.lock{font-size:13px;color:var(--mut);white-space:nowrap}
+.dnav{display:flex;align-items:center;gap:6px;margin:8px auto 0;max-width:640px}
+.dnav[hidden]{display:none}
+.dnav>button:not(.dmid),.calnav button{width:44px;height:44px;flex:none;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:22px;line-height:1}
+.dmid{flex:1;height:44px;border:0;background:none;color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;font:inherit;line-height:1.2}
+.dmid small{color:var(--pri);font-size:13px;font-weight:600}
+main{max-width:640px;margin:0 auto;padding:10px 14px 24px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:12px 0}
+.card h2{font-size:17px;margin:0 0 6px}
+.lb{display:block;font-size:14px;color:var(--mut);margin:14px 0 6px}
+.card h2+.lb{margin-top:4px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:40px;padding:8px 13px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-size:15px;line-height:1.2}
+.chip.on{background:var(--pri);border-color:var(--pri);color:var(--onpri)}
+.chip.r.on{background:var(--red);border-color:var(--red);color:#fff}
+.chip.b.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.scale{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.sc{height:44px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-weight:600;font-variant-numeric:tabular-nums}
+.sc.on{border-color:transparent}
+.scl{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);margin-top:4px}
+.quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:6px 0 4px}
+.quick button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 4px 12px;border-radius:16px;border:0;background:var(--pri);color:var(--onpri);font:inherit;font-weight:600;font-size:15px}
+.quick svg{width:26px;height:26px}
+.tl{list-style:none;padding:0;margin:6px 0 0}
+.tl button{width:100%;display:flex;gap:12px;align-items:baseline;text-align:left;padding:11px 4px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font:inherit;font-size:15px}
+.tl b{font-variant-numeric:tabular-nums;color:var(--pri);flex:none}
+.hint{font-size:14px;color:var(--mut);margin:8px 0}
+.ban{display:block;width:100%;text-align:left;padding:11px 12px;border-radius:12px;background:var(--priS);color:var(--ink);border:0;font:inherit;font-size:15px;margin:6px 0}
+.ban.err{background:var(--redS)}
+textarea,input[type=text],input[type=date],input[type=time]{width:100%;font:inherit;font-size:16px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+textarea{resize:vertical}
+input[type=file]{font-size:15px;margin:6px 0 10px;max-width:100%}
+.btn{min-height:44px;padding:10px 16px;border-radius:12px;border:1px solid var(--pri);background:var(--pri);color:var(--onpri);font:inherit;font-weight:600;font-size:15px}
+.btn.ghost{background:transparent;color:var(--pri)}
+.btn.danger{background:var(--red);border-color:var(--red);color:#fff}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--card);border-top:1px solid var(--line);padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+nav.tabs button{height:60px;border:0;background:none;color:var(--mut);font:inherit;font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+nav.tabs button.on{color:var(--pri);font-weight:600}
+nav svg{width:24px;height:24px}
+.sheet{position:fixed;inset:0;z-index:10;background:rgba(25,12,24,.5);display:flex;align-items:flex-end;justify-content:center}
+.sheet[hidden]{display:none}
+.sheet-card{width:100%;max-width:640px;max-height:92vh;max-height:92dvh;overflow:auto;background:var(--card);border-radius:20px 20px 0 0;padding:16px 16px 0}
+.sh-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.sh-head h2{margin:0;font-size:20px}
+.x{width:44px;height:44px;flex:none;border-radius:50%;border:0;background:var(--priS);color:var(--ink);font-size:24px;line-height:1}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:10px}
+.row2 label{font-size:14px;color:var(--mut);display:grid;gap:4px}
+.sh-foot{display:flex;gap:10px;margin-top:16px;position:sticky;bottom:0;background:var(--card);padding:10px 0 calc(12px + env(safe-area-inset-bottom))}
+.sh-foot .btn{flex:1}
+.bri{display:grid;gap:6px}
+.bri button{display:flex;gap:12px;align-items:center;min-height:44px;padding:7px 12px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-size:15px;text-align:left}
+.bri b{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--priS);flex:none}
+.bri button.on{border-color:var(--pri);background:var(--priS)}
+.bri button.on b{background:var(--pri);color:var(--onpri)}
+.calnav{display:flex;align-items:center;justify-content:space-between;margin:6px 0 10px}
+.calnav b{font-size:18px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cal i{font-style:normal;text-align:center;font-size:12px;color:var(--mut)}
+.cd{position:relative;height:48px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:15px;padding:0;font-variant-numeric:tabular-nums}
+.cd.now{outline:2px solid var(--pri);outline-offset:-2px}
+.cd span{position:absolute;top:6px;left:0;right:0;text-align:center}
+.cd em{position:absolute}
+.cd .bl{left:6px;right:6px;bottom:5px;height:5px;border-radius:3px;background:var(--red)}
+.cd .sp{left:50%;bottom:4px;width:8px;height:8px;margin-left:-4px;border-radius:50%;border:2px solid var(--red)}
+.cd .lh{top:4px;right:4px;width:8px;height:8px;border-radius:50%;background:var(--blue)}
+.cd .ev{top:5px;left:5px;width:5px;height:5px;border-radius:50%;background:var(--mut)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mut);margin:12px 0 4px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.lg-h{background:rgba(210,58,82,.6)}.lg-b{background:var(--red)}.lg-s{border:2px solid var(--red);border-radius:50%!important}.lg-l{background:var(--blue);border-radius:50%!important}.lg-e{background:var(--mut);border-radius:50%!important}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px}
+.kpis div{display:grid;gap:2px;align-content:start}
+.kpis b{font-size:clamp(24px,7vw,30px);line-height:1.1;font-variant-numeric:tabular-nums}
+.kpis span{font-size:13px;color:var(--mut)}
+.lead{margin:4px 0 10px}
+.pf{width:100%;height:auto;display:block;margin:6px 0 0}
+.pf .gl{stroke:var(--line);stroke-width:1}.pf .ax{fill:var(--mut);font-size:10px}.pf .band{fill:var(--blueS)}.pf .lhd{fill:var(--blue)}
+.axl{font-size:12px;color:var(--mut);text-align:center;margin:0 0 8px}
+.cb,.hb{display:grid;gap:7px}
+.cbr,.hbr{display:grid;grid-template-columns:4.6em minmax(0,1fr) 2.2em;gap:8px;align-items:center;font-size:14px}
+.hbr{grid-template-columns:minmax(0,8.5em) minmax(0,1fr) auto}
+.cbr b,.hbr b{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+.cbl{font-variant-numeric:tabular-nums;color:var(--mut)}
+.cbt,.hbt{position:relative;height:14px;border-radius:7px;background:var(--bg);overflow:hidden}
+.nb{position:absolute;top:0;bottom:0;background:var(--priS)}
+.cbv{position:absolute;left:0;top:3px;bottom:3px;border-radius:4px;background:var(--pri)}
+.cbv.out{background:var(--red)}
+.hbt i{position:absolute;left:0;top:0;bottom:0;border-radius:7px;background:var(--pri)}
+table.ph{width:100%;border-collapse:collapse;font-size:14px;margin-top:10px}
+.ph td,.ph th{padding:7px 4px;border-bottom:1px solid var(--line);text-align:left;font-weight:normal}
+.ph th{color:var(--mut);font-size:13px}
+.ph td+td,.ph th+th{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.empty{color:var(--mut);font-size:15px;margin:4px 0}
+.rep{white-space:pre-wrap;font-family:inherit;font-size:13px;line-height:1.5;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;max-height:340px;overflow:auto;margin:6px 0 0}
+.drt{display:flex;align-items:baseline;gap:8px}
+.drt b{font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums}
+.drt span{color:var(--mut);font-size:14px}
+.drbar{margin-top:8px}
+.amt{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.amt button{display:flex;flex-direction:column;align-items:center;gap:1px;min-height:52px;padding:7px 2px;border-radius:12px;border:1px solid var(--pri);background:var(--priS);color:var(--ink);font:inherit;font-size:12px;line-height:1.2}
+.amt b{font-size:14px;white-space:nowrap;color:var(--pri);font-variant-numeric:tabular-nums}
+.ptw{overflow-x:auto;margin:0 -4px;padding:0 4px}
+.pt{font-size:13px}
+.pt td,.pt th{padding:6px 3px;vertical-align:top}
+.pt td:first-child{width:34%;padding-right:2px}
+.pt th{font-size:12px;line-height:1.25;white-space:normal!important}
+.pt td+td{padding-left:6px}
+.pt td small{display:block;color:var(--mut);font-size:11px}
+#toast{position:fixed;left:50%;bottom:calc(78px + env(safe-area-inset-bottom));transform:translate(-50%,8px);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;z-index:20;white-space:nowrap}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="top"><h1 id="ttl">Tagebuch</h1><span class="lock">Daten nur auf diesem Gerät</span></div>
+  <div class="dnav" id="dnav">
+    <button data-act="prev" aria-label="Vorheriger Tag">‹</button>
+    <button class="dmid" data-act="today" aria-label="Zu heute springen"><b id="dlabel"></b><small id="dsub"></small></button>
+    <button data-act="next" aria-label="Nächster Tag">›</button>
+  </div>
+</header>
+<main>
+  <section id="v-heute"><div class="body"></div></section>
+  <section id="v-verlauf" hidden><div class="body"></div></section>
+  <section id="v-analyse" hidden><div class="body"></div></section>
+  <section id="v-daten" hidden><div class="body"></div></section>
+</main>
+<nav class="tabs" aria-label="Bereiche">
+  <button data-act="tab" data-v="heute"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg>Tagebuch</button>
+  <button data-act="tab" data-v="verlauf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Verlauf</button>
+  <button data-act="tab" data-v="analyse"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 20h16M7 16v-5M12 16V6M17 16v-8"/></svg>Auswertung</button>
+  <button data-act="tab" data-v="daten"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/></svg>Daten</button>
+</nav>
+<div id="sheet" class="sheet" hidden><div class="sheet-card" role="dialog" aria-modal="true" aria-label="Eintrag"></div></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+{
+const KEY='bauchzyklus_v1';
+const SYM=[['kopf','Kopfschmerzen'],['ruecken','Rückenschmerzen'],['bein','Beinschmerzen / schwere Beine'],['brust','Brustspannen'],['eisprung','Eisprung-Gefühl'],['uebel','Übelkeit'],['muede','Müdigkeit'],['gurgeln','Bauchgurgeln'],['aufstossen','Aufstossen'],['schleim','Schleim am After'],['sex','Schmerzen beim Sex'],['blase','Schmerzen beim Wasserlösen'],['winde','Blähungen / Winde'],['sodbrennen','Sodbrennen'],['akne','Unreine Haut'],['stimmung','Stimmungstief / gereizt'],['heisshunger','Heisshunger']];
+const DRK=[['wasser','Wasser'],['tee','Tee'],['kaffee','Kaffee'],['milch','Milch / Milchersatz'],['sprudel','mit Kohlensäure'],['suess','Saft / Süssgetränk'],['alkohol','Alkohol']];
+const AMT=[[150,'Tasse'],[250,'Glas'],[330,'Dose'],[500,'Flasche']];
+const PH=['men','ov','pre','rest'];
+const BLEED=['keine','Schmierblutung','leicht','mittel','stark'];
+const LOC=['Oberbauch','um den Nabel','Unterbauch links','Unterbauch Mitte','Unterbauch rechts','Rücken','Enddarm / After','Beine'];
+const KIND=['krampfartig','drückend','stechend','ziehend','brennend'];
+const CTX=['nach dem Essen','nach dem Trinken','nachts / geweckt','schlimmer in Rückenlage','Bauchlage hilft','besser nach Stuhlgang','beim Stuhlgang','Wärme hilft'];
+const BRI=['','harte Kügelchen','hart, klumpig','Wurst, rissig','Wurst, glatt und weich','weiche Stücke','breiig','flüssig'];
+const SFL=['Schleim','Blut','nicht ganz leer','starkes Pressen','plötzlicher Drang'];
+const REL=['keine','teilweise','gut'];
+const SIZE=['','klein','mittel','gross'];
+const SLOTS=[['Morgen (5–11 Uhr)',5,11],['Mittag (11–14)',11,14],['Nachmittag (14–18)',14,18],['Abend (18–22)',18,22],['Nacht (22–5)',22,29]];
+const MON=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+const WDL=['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];
+const VIEWS=['heute','verlauf','analyse','daten'];
+const NUMF=['pain','bloat','bleed','sleep','stress','move','lvl','b','rel','size','cramp'];
+
+let S,okStore=true,cur,calM,rng='all',view='heute',draft=null,dlNS=null,noteT=null,toastT=null,drT='wasser';
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const addD=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return ymd(d)};
+const diff=(a,b)=>Math.round((parse(b)-parse(a))/864e5);
+const today=()=>ymd(new Date());
+const fmtLong=k=>{const d=parse(k);return `${WDL[d.getDay()]}, ${d.getDate()}. ${MON[d.getMonth()]}${d.getFullYear()!==new Date().getFullYear()?' '+d.getFullYear():''}`};
+const fmtDM=k=>{const d=parse(k);return `${d.getDate()}.${d.getMonth()+1}.`};
+const fmtDMY=k=>{const d=parse(k);return `${pad(d.getDate())}.${pad(d.getMonth()+1)}.${String(d.getFullYear()).slice(2)}`};
+const avg=a=>a&&a.length?a.reduce((s,x)=>s+x,0)/a.length:null;
+const med=a=>{if(!a||!a.length)return null;const s=[...a].sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2};
+const f1=n=>n==null||isNaN(n)?'–':(Math.round(n*10)/10).toFixed(1);
+const pct=(a,b)=>b?Math.round(100*a/b)+' %':'–';
+const heat=v=>v==null?'transparent':`rgba(210,58,82,${(0.1+v*0.085).toFixed(2)})`;
+const isHorm=n=>/pille|hormon|visanne|dienogest|gestagen|spirale|ring/i.test(n);
+const DEF=()=>({bleed:0,pain:null,bloat:null,cramp:null,sym:[],lh:null,meds:[],sleep:null,stress:null,move:0,dr:[],note:''});
+const fmtL=ml=>{if(ml==null||isNaN(ml))return '–';ml=Math.round(ml/10)*10;return (ml/1000).toFixed(ml%100===0?1:2)+' l'};
+const drName=id=>(DRK.find(x=>x[0]===id)||[0,id])[1];
+function drSum(k){const d=S.days[k];return d&&Array.isArray(d.dr)&&d.dr.length?d.dr.reduce((s,x)=>s+(Number(x.ml)||0),0):null}
+function drBy(k){const o={};((S.days[k]||{}).dr||[]).forEach(x=>o[x.t]=(o[x.t]||0)+(Number(x.ml)||0));return o}
+const goalOf=()=>S.set.drinkGoal||2000;
+
+function blank(){return{v:1,days:{},ev:[],set:{meds:['Schmerzmittel','Pille'],foods:['Kaffee','Müesli','Brot','Käse','Hummus','Tofu','Gemüse','Obst','Pasta','Reis','Schokolade','Wasser'],drinkGoal:2000,lastBackup:null}}}
+function norm(o){const b=blank();o=o&&typeof o==='object'?o:{};o.days=o.days&&typeof o.days==='object'&&!Array.isArray(o.days)?o.days:{};o.ev=Array.isArray(o.ev)?o.ev.filter(e=>e&&e.id&&e.d&&e.k):[];o.set=Object.assign(b.set,o.set||{});if(!Array.isArray(o.set.meds))o.set.meds=b.set.meds;if(!Array.isArray(o.set.foods))o.set.foods=b.set.foods;if(!(Number(o.set.drinkGoal)>0))o.set.drinkGoal=2000;o.v=1;return o}
+function load(){try{localStorage.setItem(KEY+'_t','1');localStorage.removeItem(KEY+'_t');const r=localStorage.getItem(KEY);S=norm(r?JSON.parse(r):null)}catch(e){okStore=false;S=norm(null)}}
+function save(quiet){try{localStorage.setItem(KEY,JSON.stringify(S));okStore=true}catch(e){okStore=false}if(!quiet||!okStore)toast(okStore?'Gespeichert':'Speichern nicht möglich')}
+function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('show'),1400)}
+function gd(k){return S.days[k]?Object.assign(DEF(),S.days[k]):null}
+function ed(k){const d=Object.assign(DEF(),S.days[k]||{});S.days[k]=d;return d}
+function clean(k){const d=S.days[k];if(d&&!d.bleed&&d.pain==null&&d.bloat==null&&d.cramp==null&&!(d.dr||[]).length&&!(d.sym||[]).length&&!d.lh&&!(d.meds||[]).length&&d.sleep==null&&d.stress==null&&!d.move&&!d.note)delete S.days[k]}
+
+function painMap(){const m={};for(const k in S.days){const p=S.days[k].pain;if(p!=null)m[k]=p}for(const e of S.ev)if(e.k==='pain'&&e.lvl!=null)m[e.d]=Math.max(m[e.d]??0,e.lvl);return m}
+function cyc(){const ks=Object.keys(S.days).filter(k=>(S.days[k].bleed||0)>=2).sort();const st=[];let last=null;for(const k of ks){if(last===null||diff(last,k)>10)st.push(k);last=k}
+  const horm=k=>(S.days[k]&&S.days[k].meds||[]).some(isHorm);const cs=[];
+  for(let i=0;i<st.length-1;i++){const s=st[i],e=st[i+1],len=diff(s,e);let h=false;for(let j=0;j<len&&!h;j++)if(horm(addD(s,j)))h=true;cs.push({s,e,len,h})}
+  return{st,cs}}
+function cdOf(k,st){let s=null;for(const x of st){if(x<=k)s=x;else break}return s?diff(s,k)+1:null}
+function tsm(e){const[y,m,d]=e.d.split('-').map(Number);const[hh,mm]=String(e.tm||'12:00').split(':').map(Number);return new Date(y,m-1,d,hh||0,mm||0).getTime()/6e4}
+
+function compute(from){
+  const t=today(),pm=painMap(),{st,cs}=cyc(),inR=k=>k>=from&&k<=t;
+  const pk=Object.keys(pm).filter(inR).sort(),pv=pk.map(k=>pm[k]);let maxK=null;for(const k of pk)if(maxK===null||pm[k]>pm[maxK])maxK=k;
+  const dk=Object.keys(S.days).filter(inR),bloat=dk.map(k=>S.days[k].bloat).filter(v=>v!=null);
+  const evs=S.ev.filter(e=>inR(e.d)),stools=evs.filter(e=>e.k==='stool'),sd=new Set(stools.map(e=>e.d));
+  const bri=[0,0,0,0,0,0,0,0];stools.forEach(e=>{if(e.b)bri[e.b]++});
+  const fl={};SFL.forEach(f=>fl[f]=stools.filter(e=>(e.fl||[]).includes(f)).length);
+  const nat=cs.filter(c=>!c.h),last=nat.slice(-12),curS=st.length?st[st.length-1]:null,curCd=curS?diff(curS,t)+1:null;
+  const pc=nat.filter(c=>c.e>from),before={},byCd={},lhB={},ph={men:[],ov:[],pre:[],rest:[]};
+  const push=(o,i,v)=>(o[i]||(o[i]=[])).push(v);
+  let pcN=0;for(const c of pc){let hp=false;for(let j=0;j<c.len;j++){const k=addD(c.s,j),cd=j+1,off=c.len-j,v=pm[k];
+    if(v!=null){hp=true;push(byCd,cd,v);if(off<=30)push(before,off,v);ph[cd<=3?'men':off<=3?'pre':(off>=12&&off<=16)?'ov':'rest'].push(v)}
+    if(S.days[k]&&S.days[k].lh==='pos'&&off<=30)lhB[off]=(lhB[off]||0)+1}if(hp)pcN++}
+  if(curS&&curCd<=120)for(let j=0;j<curCd;j++){const k=addD(curS,j);if(inR(k)&&pm[k]!=null)push(byCd,j+1,pm[k])}
+  const stBy={};for(const e of S.ev)if(e.k==='stool'&&e.b)(stBy[e.d]||(stBy[e.d]=[])).push(e.b);
+  const evD=new Set(S.ev.map(e=>e.d)),P={};PH.forEach(p=>P[p]={pain:[],bloat:[],cramp:[],stc:[],bri:[],flu:[],n:0,sym:{}});
+  for(const c of pc)for(let j=0;j<c.len;j++){const k=addD(c.s,j),d=S.days[k];if(!d&&!evD.has(k))continue;
+    const cd=j+1,off=c.len-j,o=P[cd<=3?'men':off<=3?'pre':(off>=12&&off<=16)?'ov':'rest'];o.n++;
+    if(pm[k]!=null)o.pain.push(pm[k]);
+    if(d){if(d.bloat!=null)o.bloat.push(d.bloat);if(d.cramp!=null)o.cramp.push(d.cramp);const fv=drSum(k);if(fv!=null)o.flu.push(fv);(d.sym||[]).forEach(s=>o.sym[s]=(o.sym[s]||0)+1)}
+    if(stBy[k]){o.stc.push(stBy[k].length);o.bri.push(...stBy[k])}}
+  const drD=dk.filter(k=>drSum(k)!=null),flu=drD.map(drSum),drByT={};drD.forEach(k=>{const o=drBy(k);for(const t in o)drByT[t]=(drByT[t]||0)+o[t]});
+  const flB=[[0,1000,'unter 1 l'],[1000,1500,'1–1.5 l'],[1500,2000,'1.5–2 l'],[2000,1e9,'ab 2 l']].map(([a,b,l])=>{const ks=drD.filter(k=>{const v=drSum(k);return v>=a&&v<b}),nx=ks.flatMap(k=>stBy[addD(k,1)]||[]);
+    return{l,n:ks.length,ns:nx.length,bri:avg(nx),hard:nx.length?nx.filter(x=>x<=2).length/nx.length:null}});
+  const dTy=DRK.filter(([id])=>id!=='wasser').map(([id,l])=>{const has=k=>(S.days[k].dr||[]).some(x=>x.t===id),w=drD.filter(has),wo=drD.filter(k=>!has(k)),pv=a=>a.filter(k=>pm[k]!=null).map(k=>pm[k]),bv=a=>a.map(k=>S.days[k].bloat).filter(v=>v!=null);
+    return{l,w:w.length,wo:wo.length,pw:pv(w),po:pv(wo),bw:bv(w),bo:bv(wo)}}).filter(x=>x.w>=3&&x.wo>=3);
+  const cramp=dk.map(k=>S.days[k].cramp).filter(v=>v!=null);
+  const pe=evs.filter(e=>e.k==='pain'&&e.lvl!=null);
+  const slots=SLOTS.map(([n,a,b])=>{const xs=pe.filter(e=>{let h=Number(String(e.tm).slice(0,2));if(h<5)h+=24;return h>=a&&h<b}).map(e=>e.lvl);return{n,c:xs.length,a:avg(xs)}});
+  const allM=S.ev.filter(e=>e.k==='meal').map(e=>({e,t:tsm(e)})).sort((a,b)=>a.t-b.t);
+  const allP=S.ev.filter(e=>e.k==='pain'&&e.lvl!=null).map(e=>({e,t:tsm(e)})).sort((a,b)=>a.t-b.t);
+  const pR=allP.filter(p=>inR(p.e.d)&&p.e.lvl>=3),delays=[];
+  for(const p of pR){let best=null;for(const m of allM){if(m.t>p.t)break;if(p.t-m.t<=240)best=m}if(best)delays.push(p.t-best.t)}
+  const within3=delays.filter(d=>d<=180).length;
+  const mR=allM.filter(m=>inR(m.e.d)),mf=mR.map(m=>({m,f:allP.some(p=>p.t>m.t&&p.t-m.t<=240&&p.e.lvl>=4)}));
+  const base=mf.length?mf.filter(x=>x.f).length/mf.length:null,tok={};
+  for(const x of mf){const ws=new Set(String(x.m.e.txt||'').toLowerCase().split(/[,;+\/\n]| und | mit /).map(s=>s.trim()).filter(s=>s.length>1));for(const w of ws){const o=tok[w]||(tok[w]={n:0,f:0});o.n++;if(x.f)o.f++}}
+  const foods=Object.entries(tok).filter(([,o])=>o.n>=3).map(([w,o])=>({w,n:o.n,p:o.f/o.n})).sort((a,b)=>b.p-a.p||b.n-a.n).slice(0,10);
+  const bySize=[1,2,3].map(s=>{const xs=mf.filter(x=>x.m.e.size===s);return{s,n:xs.length,p:xs.length?xs.filter(x=>x.f).length/xs.length:null}});
+  const hr=x=>Number(String(x.m.e.tm).slice(0,2)),late=mf.filter(x=>hr(x)>=19),early=mf.filter(x=>hr(x)<19);
+  const byLvl=f=>[1,2,3].map(l=>{const xs=dk.filter(k=>S.days[k][f]===l&&pm[k]!=null).map(k=>pm[k]);return{l,n:xs.length,a:avg(xs)}});
+  const sym=SYM.map(([id,n])=>{const ks=dk.filter(k=>(S.days[k].sym||[]).includes(id)),cds=ks.map(k=>cdOf(k,st)).filter(x=>x&&x<=120);return{id,n,c:ks.length,cd:med(cds)}}).filter(x=>x.c);
+  const meds=S.set.meds.map(m=>({m,c:dk.filter(k=>(S.days[k].meds||[]).includes(m)).length})).filter(x=>x.c);
+  const incD=new Set(stools.filter(e=>(e.fl||[]).includes('nicht ganz leer')).map(e=>e.d));
+  const pInc=[...incD].filter(k=>pm[k]!=null).map(k=>pm[k]),pNo=[...sd].filter(k=>!incD.has(k)&&pm[k]!=null).map(k=>pm[k]);
+  return{t,pm,st,cs,nat,last,curS,curCd,pk,pv,maxK,bloat,evs,stools,sd,bri,fl,pc,pcN,before,byCd,lhB,ph,slots,pR,delays,within3,mR,base,foods,bySize,late,early,sleep:byLvl('sleep'),stress:byLvl('stress'),sym,meds,pInc,pNo,P,drD,flu,drByT,flB,dTy,cramp,nDays:new Set([...dk,...evs.map(e=>e.d)]).size};
+}
+
+const chip=(act,f,v,on,label,cls)=>`<button class="chip${on?' on':''}${cls?' '+cls:''}" data-act="${act}" data-f="${f}" data-v="${esc(v)}" aria-pressed="${on?'true':'false'}">${esc(label)}</button>`;
+const card=(t,b)=>`<section class="card"><h2>${t}</h2>${b}</section>`;
+function scale(f,val,act){let h='<div class="scale">';for(let i=0;i<=10;i++){const on=val===i;h+=`<button class="sc${on?' on':''}" data-act="${act}" data-f="${f}" data-v="${i}" aria-pressed="${on}"${on?` style="background:${heat(i)};${i>5?'color:#fff':''}"`:''}>${i}</button>`}return h+'</div><div class="scl"><span>0 = nichts</span><span>10 = unerträglich</span></div>'}
+function hb(rows,max){const mx=max||Math.max(1,...rows.map(r=>r.v||0));return `<div class="hb">${rows.map(r=>`<div class="hbr"><span>${esc(r.l)}</span><span class="hbt"><i style="width:${Math.min(100,(r.v||0)/mx*100).toFixed(1)}%"></i></span><b>${esc(r.t)}</b></div>`).join('')}</div>`}
+function prof(bins,xs,lab,o){const W=360,H=150,L=22,B=18,T=10,n=xs.length,bw=(W-L-4)/n,y=v=>T+(H-T-B)*(1-v/10);
+  let s=`<svg viewBox="0 0 ${W} ${H}" class="pf" role="img" aria-label="${esc(o.aria||'')}">`;
+  if(o.band){const a=xs.indexOf(o.band[0]),b=xs.indexOf(o.band[1]);if(a>=0&&b>=0){const i0=Math.min(a,b),i1=Math.max(a,b);s+=`<rect x="${(L+i0*bw).toFixed(1)}" y="${T}" width="${((i1-i0+1)*bw).toFixed(1)}" height="${H-T-B}" class="band"/>`}}
+  [0,5,10].forEach(v=>{s+=`<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" class="gl"/><text x="${L-5}" y="${y(v)+3.5}" class="ax" text-anchor="end">${v}</text>`});
+  xs.forEach((x,i)=>{const a=bins[x],cx=L+i*bw;
+    if(a&&a.length){const v=avg(a),hh=Math.max(1.5,y(0)-y(v));s+=`<rect x="${(cx+1).toFixed(1)}" y="${(y(0)-hh).toFixed(1)}" width="${Math.max(1,bw-2).toFixed(1)}" height="${hh.toFixed(1)}" fill="${heat(v)}"${a.length<2?' opacity=".45"':''}><title>${esc(lab(x))}: Ø ${f1(v)} (${a.length} Tage)</title></rect>`}
+    if(o.lh&&o.lh[x])s+=`<circle cx="${(cx+bw/2).toFixed(1)}" cy="${T+5}" r="3.2" class="lhd"/>`;
+    if(o.tick(x))s+=`<text x="${(cx+bw/2).toFixed(1)}" y="${H-4}" class="ax" text-anchor="middle">${esc(lab(x))}</text>`});
+  return s+'</svg>'}
+function cycBars(cs){const mx=Math.max(60,...cs.map(c=>c.len));return `<div class="cb">${cs.map(c=>`<div class="cbr"><span class="cbl">${fmtDMY(c.s)}</span><span class="cbt"><i class="nb" style="left:${(24/mx*100).toFixed(1)}%;width:${(14/mx*100).toFixed(1)}%"></i><i class="cbv${c.len>38||c.len<24?' out':''}" style="width:${Math.min(100,c.len/mx*100).toFixed(1)}%"></i></span><b>${c.len}</b></div>`).join('')}</div><p class="hint">Heller Streifen: üblicher Bereich 24–38 Tage. Rot: ausserhalb.</p>`}
+function evText(e){if(e.k==='pain')return [`Schmerz ${e.lvl}/10`,...(e.loc||[]),...(e.kind||[]),...(e.ctx||[])].join(' · ');
+  if(e.k==='stool')return [`Stuhlgang Typ ${e.b} (${BRI[e.b]||''})`,...(e.fl||[]),e.rel!=null?'Erleichterung: '+REL[e.rel]:''].filter(Boolean).join(' · ');
+  return [e.txt||'Mahlzeit',e.size?['','kleine','mittlere','grosse'][e.size]+' Portion':''].filter(Boolean).join(' · ')}
+
+function rHeute(){
+  const d=gd(cur)||DEF(),{st}=cyc(),cd=cdOf(cur,st);
+  $('#dlabel').textContent=cur===today()?'Heute, '+fmtDM(cur).replace(/\.(\d+)\.$/,(m,mo)=>'. '+MON[Number(mo)-1]):fmtLong(cur);
+  $('#dsub').textContent=cd&&cd<=120?'Zyklustag '+cd:'';
+  const evs=S.ev.filter(e=>e.d===cur).sort((a,b)=>a.tm<b.tm?-1:1);let h='';
+  if(!okStore)h+='<div class="ban err">In dieser Ansicht kann nicht gespeichert werden. Öffne die Seite direkt in Safari bzw. über das Symbol auf dem Home-Bildschirm.</div>';
+  const lb=S.set.lastBackup,has=Object.keys(S.days).length+S.ev.length>0,age=lb?diff(lb.slice(0,10),today()):null;
+  if(has&&(age===null||age>=7))h+=`<button class="ban" data-act="tab" data-v="daten">${lb?`Letzte Sicherung vor ${age} Tagen.`:'Noch keine Sicherung gemacht.'} Jetzt sichern ›</button>`;
+  h+=`<div class="quick"><button data-act="new" data-k="pain"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13h4l2-6 4 12 2-6h6"/></svg>Schmerz</button><button data-act="new" data-k="stool"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3.5c3 4 5.5 7 5.5 10a5.5 5.5 0 0 1-11 0c0-3 2.5-6 5.5-10z"/></svg>Stuhlgang</button><button data-act="new" data-k="meal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M16 21V3c-2 1.5-3 4-3 7v3h3"/></svg>Essen</button></div>`;
+  h+=evs.length?`<ul class="tl">${evs.map(e=>`<li><button data-act="edit" data-v="${esc(e.id)}"><b>${esc(e.tm||'–')}</b><span>${esc(evText(e))}</span></button></li>`).join('')}</ul>`:'<p class="hint">Tippe oben, um einen Schmerz, einen Stuhlgang oder eine Mahlzeit mit Uhrzeit festzuhalten.</p>';
+  h+=card('Bauch heute',`${d.pain==null||d.bloat==null?'<div class="btns" style="margin-top:2px"><button class="btn ghost" data-act="dzero">Heute beschwerdefrei</button></div><p class="hint">Trage auch gute Tage ein. Nur so kann die Auswertung schlechte mit guten Tagen vergleichen.</p>':''}<label class="lb">Stärkster Bauchschmerz (Darm)</label>${scale('pain',d.pain,'dset')}<label class="lb">Blähbauch / Völlegefühl</label>${scale('bloat',d.bloat,'dset')}`);
+  const dTot=drSum(cur)||0,dB=drBy(cur),goal=goalOf();
+  h+=card('Trinken',`<div class="drt"><b>${fmtL(dTot)}</b><span>von ${fmtL(goal)}</span></div><div class="hbt drbar"><i style="width:${Math.min(100,dTot/goal*100).toFixed(1)}%"></i></div><label class="lb">Was?</label><div class="chips">${DRK.map(([id,l])=>chip('drt','t',id,drT===id,l)).join('')}</div><label class="lb">Wie viel? Jeder Tipp zählt dazu.</label><div class="amt">${AMT.map(([ml,l])=>`<button data-act="dadd" data-v="${ml}"><b>${ml} ml</b><span>${l}</span></button>`).join('')}</div>${dTot?`<p class="hint">${DRK.filter(([id])=>dB[id]).map(([id,l])=>`${esc(l)} ${dB[id]} ml`).join(' · ')}</p><div class="btns"><button class="btn ghost" data-act="dundo">Letzten Eintrag entfernen</button></div>`:''}`);
+  h+=card('Zyklus',`<label class="lb">Blutung</label><div class="chips">${BLEED.map((t,i)=>chip('dset','bleed',i,d.bleed===i,t,i?'r':'')).join('')}</div><label class="lb">Unterleibs- / Regelschmerz</label><p class="hint" style="margin-top:0">Krämpfe, die sich wie Periode anfühlen. Darmschmerzen gehören oben zu «Bauch heute». Bist du unsicher, trage beides ein.</p>${scale('cramp',d.cramp,'dset')}<label class="lb">LH-Test (Eisprungtest)</label><div class="chips">${chip('dset','lh','neg',d.lh==='neg','negativ')}${chip('dset','lh','pos',d.lh==='pos','positiv','b')}</div>`);
+  h+=card('Weitere Beschwerden',`<div class="chips">${SYM.map(([id,t])=>chip('dtog','sym',id,d.sym.includes(id),t)).join('')}</div>`);
+  h+=card('Medikamente und Alltag',`<label class="lb">Genommen</label><div class="chips">${S.set.meds.map(m=>chip('dtog','meds',m,d.meds.includes(m),m)).join('')}</div><label class="lb">Schlaf letzte Nacht</label><div class="chips">${['schlecht','mittel','gut'].map((t,i)=>chip('dset','sleep',i+1,d.sleep===i+1,t)).join('')}</div><label class="lb">Stress</label><div class="chips">${['tief','mittel','hoch'].map((t,i)=>chip('dset','stress',i+1,d.stress===i+1,t)).join('')}</div><label class="lb">Bewegung</label><div class="chips">${chip('dset','move',1,d.move===1,'Sport oder Spaziergang')}</div>`);
+  h+=card('Notiz',`<textarea id="note" rows="3" placeholder="z. B. spät gegessen, Wärmeflasche half, stressiger Tag">${esc(d.note)}</textarea>`);
+  $('#v-heute .body').innerHTML=h;
+}
+
+function rVerlauf(){
+  const[y,m]=calM.split('-').map(Number),days=new Date(y,m,0).getDate(),off=(new Date(y,m-1,1).getDay()+6)%7,pm=painMap(),{st}=cyc(),evd=new Set(S.ev.map(e=>e.d)),t=today();
+  let h=`<div class="calnav"><button data-act="cal" data-v="-1" aria-label="Vorheriger Monat">‹</button><b>${MON[m-1]} ${y}</b><button data-act="cal" data-v="1" aria-label="Nächster Monat">›</button></div><div class="cal">${['Mo','Di','Mi','Do','Fr','Sa','So'].map(w=>`<i>${w}</i>`).join('')}`;
+  for(let i=0;i<off;i++)h+='<span></span>';
+  for(let dd=1;dd<=days;dd++){const k=`${y}-${pad(m)}-${pad(dd)}`,d=S.days[k]||{},p=pm[k],bl=d.bleed||0;
+    h+=`<button class="cd${k===t?' now':''}" data-act="goto" data-v="${k}" aria-label="${dd}. ${MON[m-1]}${p!=null?', Schmerz '+p:''}${bl>=2?', Blutung':''}"${p!=null?` style="background:${heat(p)};${p>5?'color:#fff':''}"`:''}><span>${dd}</span>${bl>=2?'<em class="bl"></em>':bl===1?'<em class="sp"></em>':''}${d.lh==='pos'?'<em class="lh"></em>':''}${evd.has(k)?'<em class="ev"></em>':''}</button>`}
+  h+='</div><div class="legend"><span><i class="lg-h"></i>Bauchschmerz (kräftiger = stärker)</span><span><i class="lg-b"></i>Blutung</span><span><i class="lg-s"></i>Schmierblutung</span><span><i class="lg-l"></i>LH positiv</span><span><i class="lg-e"></i>Einträge mit Uhrzeit</span></div>';
+  const ks=Object.keys(pm).filter(k=>k.startsWith(calM)),starts=st.filter(k=>k.startsWith(calM));
+  h+=`<p class="hint">${ks.length?`${ks.length} Tage mit Schmerzwert, Durchschnitt ${f1(avg(ks.map(k=>pm[k])))} von 10.`:'Keine Schmerzwerte in diesem Monat.'}${starts.length?` Periodenbeginn: ${starts.map(fmtDM).join(', ')}`:''} Tippe auf einen Tag, um ihn zu öffnen.</p>`;
+  $('#v-verlauf .body').innerHTML=h;
+}
+
+function phTable(rows){return `<div class="ptw"><table class="ph pt"><thead><tr><th></th><th>Periode</th><th>Eisprung</th><th>vor Periode</th><th>übrige</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.l)}</td>${PH.map(p=>`<td>${r.c(p)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}
+function phaseCard(P){const tot=PH.reduce((s,p)=>s+P[p].n,0);
+  const intro='<p class="hint">Vergleicht deine Beschwerden in den Zyklusphasen. Nur abgeschlossene Zyklen ohne Hormonpräparat. Periode = Zyklustag 1–3, Eisprung = 12–16 Tage vor der nächsten Periode, vor Periode = die letzten 3 Tage davor. Die kleine Zahl sagt, auf wie vielen Tagen (bzw. Stuhlgängen) der Wert beruht.</p>';
+  if(tot<10)return card('Zyklusphasen im Vergleich','<p class="empty">Hier siehst du, ob Bauchschmerz, Blähbauch, Stuhlgang, Trinkmenge und weitere Beschwerden in bestimmten Zyklusphasen anders sind. Dafür braucht es Einträge über mindestens einen ganzen Zyklus ohne Pille.</p>');
+  const nAll=f=>PH.reduce((s,p)=>s+P[p][f].length,0),cell=(v,n)=>n?`${v}<small>${n}</small>`:'–';
+  const avgRow=(l,f,fmt)=>nAll(f)>=3?{l,c:p=>cell((fmt||f1)(avg(P[p][f])),P[p][f].length)}:null;
+  const rows=[avgRow('Ø Bauchschmerz','pain'),avgRow('Ø Blähbauch','bloat'),avgRow('Ø Regelschmerz','cramp'),avgRow('Stuhlgänge pro Tag','stc'),
+    nAll('bri')>=3?{l:'Stuhl hart (1–2)',c:p=>cell(pct(P[p].bri.filter(x=>x<=2).length,P[p].bri.length),P[p].bri.length)}:null,
+    nAll('bri')>=3?{l:'Stuhl weich/flüssig (6–7)',c:p=>cell(pct(P[p].bri.filter(x=>x>=6).length,P[p].bri.length),P[p].bri.length)}:null,
+    avgRow('Ø Trinkmenge','flu',fmtL)].filter(Boolean);
+  const sr=SYM.filter(([id])=>PH.reduce((s,p)=>s+(P[p].sym[id]||0),0)>=2).map(([id,l])=>({l,c:p=>P[p].n?`${pct(P[p].sym[id]||0,P[p].n)}<small>${P[p].sym[id]||0}×</small>`:'–'}));
+  let b=intro+(rows.length?phTable(rows):'');
+  if(sr.length)b+=`<label class="lb">Weitere Beschwerden: Anteil der erfassten Tage</label>${phTable(sr)}<p class="hint">Erfasste Tage pro Phase: ${PH.map((p,i)=>['Periode','Eisprung','vor Periode','übrige'][i]+' '+P[p].n).join(' · ')}.</p>`;
+  b+='<p class="hint">Weniger als etwa 5 Tage pro Feld können Zufall sein. Je mehr Zyklen du vollständig einträgst, desto aussagekräftiger wird die Tabelle.</p>';
+  return card('Zyklusphasen im Vergleich',b)}
+function drinkCard(A){
+  if(!A.drD.length)return card('Trinken','<p class="empty">Tippe im Tagebuch bei «Trinken» auf die Menge, jedes Mal wenn du etwas trinkst. Hier siehst du dann deine Trinkmenge und ob sie mit Stuhlkonsistenz, Schmerz oder Blähbauch zusammenhängt.</p>');
+  const g=goalOf(),tot=Object.values(A.drByT).reduce((s,x)=>s+x,0);
+  let b=`<div class="kpis"><div><b>${fmtL(avg(A.flu))}</b><span>Ø pro Tag (${A.drD.length} Tage erfasst)</span></div><div><b>${pct(A.flu.filter(v=>v>=g).length,A.flu.length)}</b><span>der Tage mit ${fmtL(g)} oder mehr</span></div></div>`;
+  b+='<label class="lb">Was du trinkst</label>'+hb(DRK.filter(([id])=>A.drByT[id]).map(([id,l])=>({l,v:A.drByT[id],t:pct(A.drByT[id],tot)})));
+  const fb=A.flB.filter(x=>x.ns>=3);
+  if(fb.length>=2)b+='<label class="lb">Harter Stuhl am Folgetag, nach Trinkmenge</label>'+hb(fb.map(x=>({l:x.l,v:Math.round(x.hard*100),t:`${Math.round(x.hard*100)} % · Ø Typ ${f1(x.bri)}`})),100)+'<p class="hint">Anteil der Stuhlgänge mit Bristol 1–2 am Tag nach dem Trinken. Ø Typ: durchschnittliche Konsistenz, 3–5 gilt als normal.</p>';
+  else b+='<p class="hint">Sobald du an mehreren Tagen Trinken und Stuhlgang erfasst hast, siehst du hier, ob die Trinkmenge mit der Stuhlkonsistenz am nächsten Tag zusammenhängt.</p>';
+  if(A.dTy.length){const c=(a)=>a.length?`${f1(avg(a))}<small>${a.length}</small>`:'–';
+    b+=`<label class="lb">Bauch an Tagen mit und ohne …</label><table class="ph pt"><thead><tr><th>Getränk</th><th>Schmerz<br>mit</th><th>Schmerz<br>ohne</th><th>Blähbauch<br>mit</th><th>Blähbauch<br>ohne</th></tr></thead><tbody>${A.dTy.map(x=>`<tr><td>${esc(x.l)}</td><td>${c(x.pw)}</td><td>${c(x.po)}</td><td>${c(x.bw)}</td><td>${c(x.bo)}</td></tr>`).join('')}</tbody></table><p class="hint">Verglichen werden nur Tage, an denen du das Trinken erfasst hast. Kleine Zahl: Anzahl Tage.</p>`}
+  return card('Trinken',b)}
+
+function rAnalyse(){
+  const from=rng==='all'?'0000-00-00':addD(today(),-Number(rng)),A=compute(from);
+  let h=`<div class="chips">${[['90','3 Monate'],['180','6 Monate'],['365','1 Jahr'],['all','Alles']].map(([v,l])=>chip('range','r',v,rng===v,l)).join('')}</div>`;
+  if(!A.pk.length&&!A.evs.length&&!A.cs.length){$('#v-analyse .body').innerHTML=h+card('Noch keine Daten','<p class="empty">Sobald du ein paar Tage eingetragen hast, erscheinen hier deine Auswertungen.</p>');return}
+  h+=card('Überblick',`<div class="kpis"><div><b>${f1(avg(A.pv))}</b><span>Ø Bauchschmerz (${A.pv.length} Tage)</span></div><div><b>${A.pv.filter(v=>v>=5).length}</b><span>Tage mit Schmerz 5 oder mehr</span></div><div><b>${f1(avg(A.bloat))}</b><span>Ø Blähbauch / Völle</span></div><div><b>${A.sd.size?f1(A.stools.length/A.sd.size):'–'}</b><span>Stuhlgänge pro Tag</span></div></div>`);
+  const ls=A.last.map(c=>c.len),hc=A.cs.filter(c=>c.h).length;
+  h+=card('Zyklus',(A.last.length?`<p class="lead">Median der letzten ${ls.length} natürlichen Zyklen: <b>${med(ls)} Tage</b>. ${ls.filter(l=>l>38).length} länger als 38, ${ls.filter(l=>l<24).length} kürzer als 24 Tage.</p>${cycBars(A.last)}${hc?`<p class="hint">${hc} Zyklen mit Hormonpräparat (z. B. Pille) sind nicht mitgezählt.</p>`:''}`:'<p class="empty">Trage bei der Periode die Blutung ein (leicht, mittel oder stark). Ab zwei Periodenbeginnen siehst du hier deine Zykluslängen.</p>')+(A.curCd&&A.curCd<=120?`<p class="hint">Aktueller Zyklus: Tag ${A.curCd}, Beginn ${fmtDMY(A.curS)}. Die Zyklusübersicht berücksichtigt immer alle Daten.</p>`:''));
+  const nP=Object.values(A.before).reduce((s,a)=>s+a.length,0);
+  if(nP>=8){const xs=[];for(let i=30;i>=1;i--)xs.push(i);const mc=Math.min(45,Math.max(28,...Object.keys(A.byCd).map(Number))),xc=[];for(let i=1;i<=mc;i++)xc.push(i);
+    h+=card('Schmerz im Zyklus',`<p class="hint">Durchschnittlicher Bauchschmerz, gezählt rückwärts vom Beginn der nächsten Periode. Blau hinterlegt: 12–16 Tage davor, die übliche Zeit für den Eisprung.${Object.keys(A.lhB).length?' Blaue Punkte: positive LH-Tests.':''}</p>${prof(A.before,xs,x=>'−'+x,{band:[16,12],lh:A.lhB,tick:x=>x%5===0||x===1,aria:'Bauchschmerz nach Tagen vor der Periode'})}<p class="axl">Tage vor der nächsten Periode</p><label class="lb">Nach Zyklustag, ab Periodenbeginn</label>${prof(A.byCd,xc,x=>String(x),{tick:x=>x===1||x%5===0,aria:'Bauchschmerz nach Zyklustag'})}<p class="axl">Zyklustag</p><p class="hint">Grundlage: ${nP} Tage mit Schmerzwert aus ${A.pcN} abgeschlossenen Zyklen ohne Hormone. Blasse Balken beruhen auf nur einem Tag – je mehr Zyklen du erfasst, desto verlässlicher wird das Bild.</p>`)}
+  else h+=card('Schmerz im Zyklus','<p class="empty">Hier erscheint, ob deine Schmerzen in bestimmten Zyklusphasen gehäuft auftreten, zum Beispiel rund um den Eisprung. Dafür braucht es Schmerzwerte über mindestens einen ganzen Zyklus, besser zwei bis drei.</p>');
+  h+=phaseCard(A.P);
+  const sc=A.slots.reduce((s,x)=>s+x.c,0);
+  h+=card('Tageszeit der Schmerzen',sc?hb(A.slots.map(s=>({l:s.n,v:s.c,t:s.c?`${s.c}× · Ø ${f1(s.a)}`:'0'})))+`<p class="hint">Aus ${sc} Schmerz-Einträgen mit Uhrzeit.</p>`:'<p class="empty">Erfasse Schmerzen über den Knopf „Schmerz“ im Tagebuch. Dann siehst du hier, zu welcher Tageszeit sie auftreten.</p>');
+  if(A.mR.length>=5||A.pR.length>=3){let b='';
+    if(A.pR.length)b+=`<p class="lead"><b>${pct(A.within3,A.pR.length)}</b> deiner Schmerzepisoden (Stärke 3 oder mehr) begannen innerhalb von 3 Stunden nach dem Essen${A.delays.length?`, im Median nach ${Math.round(med(A.delays))} Minuten`:''}.</p>`;
+    if(A.base!=null)b+=`<p>Nach ${Math.round(A.base*100)} % der Mahlzeiten folgte innerhalb von 4 Stunden ein Schmerz ab Stärke 4.</p>`;
+    const sz=A.bySize.filter(x=>x.n);if(sz.length)b+='<label class="lb">Schmerz danach, nach Portionsgrösse</label>'+hb(sz.map(x=>({l:SIZE[x.s],v:Math.round(x.p*100),t:`${Math.round(x.p*100)} % (${x.n})`})),100);
+    if(A.late.length>=3&&A.early.length>=3){const p1=A.early.filter(x=>x.f).length/A.early.length,p2=A.late.filter(x=>x.f).length/A.late.length;b+='<label class="lb">Schmerz danach, nach Uhrzeit</label>'+hb([{l:'vor 19 Uhr',v:Math.round(p1*100),t:`${Math.round(p1*100)} % (${A.early.length})`},{l:'ab 19 Uhr',v:Math.round(p2*100),t:`${Math.round(p2*100)} % (${A.late.length})`}],100)}
+    if(A.foods.length)b+='<label class="lb">Lebensmittel, mindestens 3-mal gegessen</label>'+hb(A.foods.map(x=>({l:x.w,v:Math.round(x.p*100),t:`${Math.round(x.p*100)} % (${x.n})`})),100)+'<p class="hint">Anteil der Mahlzeiten, nach denen innerhalb von 4 Stunden Schmerzen folgten. In Klammern: Anzahl Mahlzeiten. Bei wenigen Einträgen kann das Zufall sein.</p>';
+    h+=card('Essen und Schmerz',b)}
+  else h+=card('Essen und Schmerz','<p class="empty">Erfasse einige Tage lang Mahlzeiten und Schmerzen mit Uhrzeit. Dann zeigt sich hier, ob die Schmerzen nach dem Essen kommen, ob grosse oder späte Mahlzeiten mehr auslösen und ob einzelne Lebensmittel auffallen.</p>');
+  if(A.stools.length){const n=A.stools.length,g=(a,b)=>A.bri.slice(a,b+1).reduce((s,x)=>s+x,0);
+    h+=card('Stuhlgang',`<div class="kpis"><div><b>${f1(n/A.sd.size)}</b><span>pro Tag (an ${A.sd.size} Tagen)</span></div><div><b>${pct(A.fl['nicht ganz leer'],n)}</b><span>mit Gefühl „nicht ganz leer“</span></div></div><label class="lb">Konsistenz (Bristol-Skala)</label>${hb([1,2,3,4,5,6,7].map(i=>({l:`${i} ${BRI[i]}`,v:A.bri[i],t:String(A.bri[i])})))}<p class="hint">Hart (1–2): ${pct(g(1,2),n)} · normal (3–5): ${pct(g(3,5),n)} · weich bis flüssig (6–7): ${pct(g(6,7),n)} · Schleim: ${A.fl.Schleim}× · Blut: ${A.fl.Blut}×</p>${A.pInc.length>=3&&A.pNo.length>=3?`<p>Ø Bauchschmerz an Tagen mit unvollständiger Entleerung: <b>${f1(avg(A.pInc))}</b>, an anderen Tagen mit Stuhlgang: <b>${f1(avg(A.pNo))}</b>.</p>`:''}`)}
+  else h+=card('Stuhlgang','<p class="empty">Erfasse Stuhlgänge über den Knopf „Stuhlgang“. Hier siehst du dann Häufigkeit, Konsistenz und Auffälligkeiten.</p>');
+  h+=drinkCard(A);
+  if([...A.sleep,...A.stress].some(x=>x.n)){const row=(x,L)=>({l:L[x.l],v:x.a||0,t:x.n?`${f1(x.a)} (${x.n} T.)`:'–'});
+    h+=card('Schlaf, Stress und Schmerz',`<label class="lb">Ø Bauchschmerz nach Schlaf</label>${hb(A.sleep.map(x=>row(x,['','schlecht','mittel','gut'])),10)}<label class="lb">Ø Bauchschmerz nach Stress</label>${hb(A.stress.map(x=>row(x,['','tief','mittel','hoch'])),10)}`)}
+  if(A.sym.length)h+=card('Weitere Beschwerden',hb(A.sym.map(s=>({l:s.n,v:s.c,t:`${s.c}×${s.cd?` · ZT ${Math.round(s.cd)}`:''}`})))+'<p class="hint">ZT: an welchem Zyklustag die Beschwerde meistens auftrat (Median).</p>');
+  if(A.meds.length)h+=card('Medikamente',hb(A.meds.map(m=>({l:m.m,v:m.c,t:`${m.c} Tage`}))));
+  h+='<p class="hint">Die Auswertungen zeigen Zusammenhänge in deinen Einträgen, keine Diagnosen. Besprich Auffälligkeiten mit deiner Ärztin oder deinem Arzt.</p>';
+  $('#v-analyse .body').innerHTML=h;
+}
+
+function report(){const t=today(),A=compute(addD(t,-90)),Z=compute('0000-00-00'),L=[];
+  L.push('Bauch- und Zyklustagebuch – Zusammenfassung',`Erstellt am ${fmtDMY(t)}. Beschwerden aus den letzten 90 Tagen (${A.nDays} Tage mit Einträgen).`,'','ZYKLUS');
+  if(Z.last.length){const ls=Z.last.map(c=>c.len);L.push(`- Letzte ${ls.length} Zyklen ohne Hormone: ${ls.join(', ')} Tage`,`- Median ${med(ls)} Tage; ${ls.filter(l=>l>38).length} länger als 38, ${ls.filter(l=>l<24).length} kürzer als 24 Tage`)}else L.push('- noch keine vollständigen Zyklen erfasst');
+  const hc=Z.cs.filter(c=>c.h).length;if(hc)L.push(`- ${hc} Zyklen mit Hormonpräparat nicht mitgezählt`);
+  if(Z.curCd&&Z.curCd<=120)L.push(`- aktuell Zyklustag ${Z.curCd} (Beginn ${fmtDMY(Z.curS)})`);
+  if(A.cramp.length)L.push(`- Unterleibs-/Regelschmerz (0–10), letzte 90 Tage: Ø ${f1(avg(A.cramp))} an ${A.cramp.length} Tagen, höchster Wert ${Math.max(...A.cramp)}`);
+  L.push('','BAUCHSCHMERZEN (0–10), letzte 90 Tage');
+  if(A.pv.length)L.push(`- Durchschnitt ${f1(avg(A.pv))}; Tage mit 5 oder mehr: ${A.pv.filter(v=>v>=5).length} von ${A.pv.length}; stärkster Wert ${A.pm[A.maxK]} am ${fmtDMY(A.maxK)}`);else L.push('- keine Werte');
+  const ph=Z.ph;if(ph.men.length+ph.ov.length+ph.pre.length+ph.rest.length>=8)L.push(`- nach Zyklusphase (alle erfassten Zyklen ohne Hormone; in Klammern Anzahl Tage): Periode Tag 1–3 Ø ${f1(avg(ph.men))} (${ph.men.length}) · 12–16 Tage vor der Periode Ø ${f1(avg(ph.ov))} (${ph.ov.length}) · letzte 3 Tage vor der Periode Ø ${f1(avg(ph.pre))} (${ph.pre.length}) · übrige Tage Ø ${f1(avg(ph.rest))} (${ph.rest.length})`);
+  const PN=['Periode Tag 1–3','12–16 Tage vor der Periode','letzte 3 Tage vor der Periode','übrige Tage'],pl=(f,fmt)=>PH.map((p,i)=>`${PN[i]} Ø ${(fmt||f1)(avg(Z.P[p][f]))} (${Z.P[p][f].length})`).join(' · ');
+  if(PH.reduce((s,p)=>s+Z.P[p].bloat.length,0)>=8)L.push('- Blähbauch nach Zyklusphase: '+pl('bloat'));
+  if(PH.reduce((s,p)=>s+Z.P[p].stc.length,0)>=8)L.push('- Stuhlgänge pro Tag nach Zyklusphase: '+pl('stc'));
+  const sc=A.slots.filter(s=>s.c);if(sc.length)L.push('- Tageszeit der Schmerzepisoden: '+sc.map(s=>`${s.n} ${s.c}×`).join(', '));
+  if(A.pR.length)L.push(`- ${pct(A.within3,A.pR.length)} der Schmerzepisoden (Stärke 3+) innerhalb von 3 Std. nach dem Essen${A.delays.length?`, Median ${Math.round(med(A.delays))} Min.`:''}`);
+  if(A.bloat.length)L.push(`- Blähbauch / Völlegefühl Ø ${f1(avg(A.bloat))}`);
+  L.push('','STUHLGANG, letzte 90 Tage');
+  if(A.stools.length){const n=A.stools.length,g=(a,b)=>A.bri.slice(a,b+1).reduce((s,x)=>s+x,0);L.push(`- Ø ${f1(n/A.sd.size)} pro Tag; Bristol 1–2: ${pct(g(1,2),n)}, 3–5: ${pct(g(3,5),n)}, 6–7: ${pct(g(6,7),n)}`,`- Schleim ${A.fl.Schleim}×, Blut ${A.fl.Blut}×, Gefühl nicht ganz leer ${pct(A.fl['nicht ganz leer'],n)}`)}else L.push('- keine Einträge');
+  if(A.drD.length){const tot=Object.values(A.drByT).reduce((s,x)=>s+x,0);L.push('','TRINKEN, letzte 90 Tage',`- Ø ${fmtL(avg(A.flu))} pro Tag (${A.drD.length} Tage erfasst); ${fmtL(goalOf())} oder mehr an ${pct(A.flu.filter(v=>v>=goalOf()).length,A.flu.length)} der Tage`,'- Anteile: '+DRK.filter(([id])=>A.drByT[id]).map(([id,l])=>`${l} ${pct(A.drByT[id],tot)}`).join(', '))}
+  if(A.sym.length)L.push('','WEITERE BESCHWERDEN (Anzahl Tage), letzte 90 Tage','- '+A.sym.map(s=>`${s.n} ${s.c}${s.cd?` (meist Zyklustag ${Math.round(s.cd)})`:''}`).join('; '));
+  if(A.meds.length)L.push('','MEDIKAMENTE (Anzahl Tage), letzte 90 Tage','- '+A.meds.map(m=>`${m.m} ${m.c}`).join('; '));
+  return L.join('\n')}
+
+function rDaten(){const nD=Object.keys(S.days).length,nE=S.ev.length,lb=S.set.lastBackup;
+  let h=card('Sichern und exportieren',`<p>${nD} Tage und ${nE} Einträge gespeichert. ${lb?`Letzte Sicherung: ${fmtDMY(lb.slice(0,10))}.`:'Noch keine Sicherung.'}</p><div class="btns"><button class="btn" data-act="exp" data-v="json">Sicherung speichern (.json)</button><button class="btn ghost" data-act="exp" data-v="days">Tage als Tabelle (.csv)</button><button class="btn ghost" data-act="exp" data-v="events">Einträge als Tabelle (.csv)</button></div><p class="hint">Auf dem iPhone öffnet sich das Teilen-Menü: wähle „In Dateien sichern“. Klappt das nicht, nutze „Sicherung kopieren“ und füge den Text in eine Notiz ein.</p><div class="btns"><button class="btn ghost" data-act="copy" data-v="json">Sicherung kopieren</button></div><p class="hint">Die Tabellen öffnen sich in Excel, Numbers oder Google Sheets.</p>`);
+  h+=card('Bericht für den Arzttermin',`<pre class="rep">${esc(report())}</pre><div class="btns"><button class="btn" data-act="copy" data-v="report">Bericht kopieren</button><button class="btn ghost" data-act="exp" data-v="report">Als Textdatei speichern</button></div>`);
+  h+=card('Sicherung einlesen','<p>Wähle eine Sicherungsdatei (.json) oder füge ihren Inhalt ein. Vorhandene Einträge bleiben erhalten, neue kommen dazu.</p><input type="file" id="impf" accept=".json,application/json,text/plain"><textarea id="imptxt" rows="3" placeholder="Inhalt einer Sicherung hier einfügen"></textarea><div class="btns"><button class="btn ghost" data-act="imp">Eingefügten Text übernehmen</button></div>');
+  h+=card('Auswahllisten',`<label class="lb" for="s-meds">Medikamente, durch Komma getrennt</label><input type="text" id="s-meds" value="${esc(S.set.meds.join(', '))}"><p class="hint">Hormonpräparate (Name enthält z. B. Pille, Visanne, Dienogest, Hormon, Ring) werden erkannt. Zyklen, in denen du sie genommen hast, zählen nicht zu den natürlichen Zyklen.</p><label class="lb" for="s-foods">Schnellauswahl beim Essen</label><input type="text" id="s-foods" value="${esc(S.set.foods.join(', '))}"><label class="lb" for="s-goal">Trinkziel pro Tag in ml</label><input type="text" inputmode="numeric" id="s-goal" value="${esc(goalOf())}"><p class="hint">Wie viel für dich passt, kannst du mit deiner Ärztin besprechen.</p><div class="btns"><button class="btn ghost" data-act="setsave">Listen speichern</button></div>`);
+  h+=card('Datenschutz','<p>Deine Einträge liegen nur im Speicher dieses Browsers auf diesem Gerät. Die Seite lädt keine Schriften, Bilder oder Skripte von fremden Servern und verschickt nichts. Niemand sonst sieht die Daten.</p><p>Wichtig: Dieser Speicher ist nicht unverlierbar. Wenn du Website-Daten löschst, das Handy wechselst oder die Seite auf einem anderen Weg öffnest (z. B. in einem anderen Browser statt über das Symbol auf dem Home-Bildschirm), sind die Daten dort nicht vorhanden. Öffne die Seite deshalb immer auf dem gleichen Weg und mache jede Woche eine Sicherung.</p>');
+  h+=card('Alles löschen','<p>Löscht alle Einträge in diesem Browser. Mache vorher eine Sicherung.</p><div class="btns"><button class="btn danger" data-act="wipe">Alle Daten löschen</button></div>');
+  $('#v-daten .body').innerHTML=h}
+
+const q=x=>'"'+String(x??'').replace(/"/g,'""')+'"';
+function csvDays(){const pm=painMap(),{st}=cyc(),cnt={};S.ev.forEach(e=>{if(e.k==='stool')cnt[e.d]=(cnt[e.d]||0)+1});
+  const ks=[...new Set([...Object.keys(S.days),...S.ev.map(e=>e.d)])].sort();
+  const rows=[['Datum','Zyklustag','Blutung','Bauchschmerz max','Blähbauch','Regelschmerz','Beschwerden','LH-Test','Medikamente','Schlaf','Stress','Bewegung','Stuhlgänge','Trinkmenge (ml)','Getränke','Notiz']];
+  for(const k of ks){const d=Object.assign(DEF(),S.days[k]||{}),c=cdOf(k,st),by=drBy(k);rows.push([fmtDMY(k),c&&c<=120?c:'',BLEED[d.bleed||0],pm[k]??'',d.bloat??'',d.cramp??'',d.sym.map(id=>(SYM.find(s=>s[0]===id)||[0,id])[1]).join(', '),d.lh==='pos'?'positiv':d.lh==='neg'?'negativ':'',d.meds.join(', '),['','schlecht','mittel','gut'][d.sleep||0],['','tief','mittel','hoch'][d.stress||0],d.move?'ja':'',cnt[k]||'',drSum(k)??'',Object.keys(by).map(t=>`${drName(t)} ${by[t]}`).join(', '),d.note])}
+  return '\ufeff'+rows.map(r=>r.map(q).join(';')).join('\r\n')}
+function csvEvents(){const rows=[['Datum','Uhrzeit','Art','Stärke / Typ','Details']];
+  for(const e of [...S.ev].sort((a,b)=>(a.d+a.tm)<(b.d+b.tm)?-1:1)){rows.push([fmtDMY(e.d),e.tm,{pain:'Schmerz',stool:'Stuhlgang',meal:'Essen'}[e.k],e.k==='pain'?e.lvl:e.k==='stool'?e.b:(SIZE[e.size]||''),e.k==='pain'?[...(e.loc||[]),...(e.kind||[]),...(e.ctx||[])].join(', '):e.k==='stool'?[...(e.fl||[]),e.rel!=null?'Erleichterung '+REL[e.rel]:''].filter(Boolean).join(', '):(e.txt||'')])}
+  return '\ufeff'+rows.map(r=>r.map(q).join(';')).join('\r\n')}
+function payload(v){const t=today();if(v==='json')return[`bauchtagebuch-sicherung-${t}.json`,JSON.stringify(S)];if(v==='days')return[`bauchtagebuch-tage-${t}.csv`,csvDays()];if(v==='events')return[`bauchtagebuch-eintraege-${t}.csv`,csvEvents()];return[`bauchtagebuch-bericht-${t}.txt`,report()]}
+function backedUp(){S.set.lastBackup=new Date().toISOString();save(true)}
+async function nativeSave(filename,data){const type=/\.json$/.test(filename)?'application/json':/\.csv$/.test(filename)?'text/csv':'text/plain',blob=new Blob([data],{type});
+  try{const file=new File([blob],filename,{type});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:filename});return 'ok'}}catch(e){if(e&&e.name==='AbortError')return 'abort'}
+  try{const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(url);a.remove()},3000);return 'ok'}catch(e){return 'fail'}}
+async function exportData(v){const[filename,data]=payload(v);if(!dlNS){const r=await nativeSave(filename,data);if(r==='ok'){if(v==='json')backedUp();toast('Datei bereit');if(view==='daten')rDaten()}else toast(r==='abort'?'Abgebrochen':'Speichern nicht möglich – bitte kopieren');return}
+  try{await dlNS.save({filename,data});if(v==='json')backedUp();toast('Datei übergeben');if(view==='daten')rDaten()}
+  catch(e){const c=e&&e.code;toast(c==='declined'?'Abgebrochen':c==='rate_limited'?'Kurz warten, dann nochmals':'Speichern nicht möglich – bitte kopieren')}}
+function copyData(v){const text=v==='json'?JSON.stringify(S):report();const ok=()=>{toast('Kopiert');if(v==='json'){backedUp();if(view==='daten')rDaten()}};
+  try{navigator.clipboard.writeText(text).then(ok,()=>showText(text,v))}catch(e){showText(text,v)}}
+function showText(text,v){draft=null;$('#sheet .sheet-card').innerHTML=`<div class="sh-head"><h2>Text kopieren</h2><button class="x" data-act="eclose" aria-label="Schliessen">×</button></div><p class="hint">Automatisches Kopieren war nicht möglich. Tippe in das Feld, wähle „Alles auswählen“ und kopiere.</p><textarea id="cpy" rows="10" readonly>${esc(text)}</textarea><div class="sh-foot"><button class="btn" data-act="eclose">Fertig</button></div>`;openS();if(v==='json')backedUp()}
+function importText(txt){let o;try{o=JSON.parse(txt)}catch(e){toast('Das ist keine gültige Sicherung');return}
+  if(!o||typeof o!=='object'||(!o.days&&!o.ev)){toast('Das ist keine gültige Sicherung');return}o=norm(o);let nd=0,ne=0;
+  for(const k in o.days){if(!/^\d{4}-\d\d-\d\d$/.test(k))continue;const inc=Object.assign(DEF(),o.days[k]);
+    if(!S.days[k]){S.days[k]=inc;nd++;continue}const ex=Object.assign(DEF(),S.days[k]);
+    for(const f of ['sym','meds'])ex[f]=[...new Set([...(ex[f]||[]),...(inc[f]||[])])];
+    for(const f of ['pain','bloat','cramp','lh','sleep','stress'])if(ex[f]==null&&inc[f]!=null)ex[f]=inc[f];
+    if(!(ex.dr||[]).length&&(inc.dr||[]).length)ex.dr=inc.dr;
+    if(!ex.bleed&&inc.bleed)ex.bleed=inc.bleed;if(!ex.move&&inc.move)ex.move=inc.move;
+    if(inc.note&&ex.note!==inc.note)ex.note=ex.note?ex.note+' | '+inc.note:inc.note;S.days[k]=ex;nd++}
+  const ids=new Set(S.ev.map(e=>e.id));for(const e of o.ev)if(!ids.has(e.id)){S.ev.push(e);ne++}
+  S.set.meds=[...new Set([...S.set.meds,...o.set.meds])];S.set.foods=[...new Set([...S.set.foods,...o.set.foods])];
+  save(true);toast(`${nd} Tage, ${ne} Einträge übernommen`);rDaten()}
+
+function newId(){return 'e'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+function openSheet(k,id){if(id){const e=S.ev.find(x=>x.id===id);if(!e)return;draft=JSON.parse(JSON.stringify(e));draft._edit=true}
+  else{const n=new Date();draft={id:newId(),k,d:cur,tm:cur===today()?pad(n.getHours())+':'+pad(n.getMinutes()):'12:00'};
+    if(k==='pain')Object.assign(draft,{lvl:null,loc:[],kind:[],ctx:[]});if(k==='stool')Object.assign(draft,{b:null,fl:[],rel:null});if(k==='meal')Object.assign(draft,{txt:'',size:null})}
+  reSheet();openS()}
+function openS(){$('#sheet').hidden=false;document.body.classList.add('noscroll')}
+function closeS(){$('#sheet').hidden=true;document.body.classList.remove('noscroll');draft=null}
+function syncDraft(){if(!draft)return;const t=$('#e-txt');if(t)draft.txt=t.value;const d=$('#e-d');if(d&&/^\d{4}-\d\d-\d\d$/.test(d.value))draft.d=d.value;const m=$('#e-tm');if(m&&/^\d\d:\d\d/.test(m.value))draft.tm=m.value.slice(0,5)}
+function reSheet(){const e=draft;let h=`<div class="sh-head"><h2>${{pain:'Schmerz',stool:'Stuhlgang',meal:'Essen und Trinken'}[e.k]}</h2><button class="x" data-act="eclose" aria-label="Schliessen">×</button></div><div class="row2"><label>Datum<input type="date" id="e-d" value="${esc(e.d)}" max="${today()}"></label><label>Uhrzeit<input type="time" id="e-tm" value="${esc(e.tm)}"></label></div>`;
+  if(e.k==='pain')h+=`<label class="lb">Stärke</label>${scale('lvl',e.lvl,'eset')}<label class="lb">Wo?</label><div class="chips">${LOC.map(t=>chip('etog','loc',t,e.loc.includes(t),t)).join('')}</div><label class="lb">Wie fühlt es sich an?</label><div class="chips">${KIND.map(t=>chip('etog','kind',t,e.kind.includes(t),t)).join('')}</div><label class="lb">Umstände</label><div class="chips">${CTX.map(t=>chip('etog','ctx',t,e.ctx.includes(t),t)).join('')}</div>`;
+  if(e.k==='stool')h+=`<label class="lb">Konsistenz (Bristol-Skala)</label><div class="bri">${[1,2,3,4,5,6,7].map(i=>`<button class="${e.b===i?'on':''}" data-act="eset" data-f="b" data-v="${i}" aria-pressed="${e.b===i}"><b>${i}</b><span>${BRI[i]}</span></button>`).join('')}</div><label class="lb">Auffälligkeiten</label><div class="chips">${SFL.map(t=>chip('etog','fl',t,e.fl.includes(t),t,t==='Blut'?'r':'')).join('')}</div><label class="lb">Erleichterung danach</label><div class="chips">${REL.map((t,i)=>chip('eset','rel',i,e.rel===i,t)).join('')}</div>`;
+  if(e.k==='meal')h+=`<label class="lb" for="e-txt">Was?</label><input type="text" id="e-txt" value="${esc(e.txt)}" placeholder="z. B. Müesli, Kaffee" autocomplete="off"><div class="chips" style="margin-top:8px">${S.set.foods.map(t=>`<button class="chip" data-act="food" data-v="${esc(t)}">+ ${esc(t)}</button>`).join('')}</div><label class="lb">Menge</label><div class="chips">${[1,2,3].map(i=>chip('eset','size',i,e.size===i,SIZE[i])).join('')}</div>`;
+  h+=`<div class="sh-foot">${e._edit?'<button class="btn ghost" data-act="edel">Löschen</button>':''}<button class="btn" data-act="esave">Speichern</button></div>`;
+  $('#sheet .sheet-card').innerHTML=h}
+function saveSheet(){syncDraft();const e=draft;if(e.k==='pain'&&e.lvl==null){toast('Bitte die Stärke wählen');return}if(e.k==='stool'&&e.b==null){toast('Bitte die Konsistenz wählen');return}
+  const o=JSON.parse(JSON.stringify(e));delete o._edit;const i=S.ev.findIndex(x=>x.id===o.id);if(i>=0)S.ev[i]=o;else S.ev.push(o);
+  if(o.k==='pain'){const d=ed(o.d);if(d.pain==null||o.lvl>d.pain)d.pain=o.lvl}
+  save();closeS();cur=o.d;rHeute()}
+
+function show(v){view=VIEWS.includes(v)?v:'heute';VIEWS.forEach(x=>{$('#v-'+x).hidden=x!==view});
+  document.querySelectorAll('nav.tabs button').forEach(b=>{const on=b.dataset.v===view;b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+  $('#dnav').hidden=view!=='heute';$('#ttl').textContent={heute:'Tagebuch',verlauf:'Verlauf',analyse:'Auswertung',daten:'Daten'}[view];
+  ({heute:rHeute,verlauf:rVerlauf,analyse:rAnalyse,daten:rDaten})[view]();try{window.scrollTo(0,0)}catch(e){}}
+
+document.addEventListener('click',ev=>{
+  if(ev.target.id==='sheet'){closeS();return}
+  const b=ev.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,f=b.dataset.f,v=b.dataset.v;
+  const val=NUMF.includes(f)?Number(v):v;
+  if(a==='tab'){show(v);return}
+  if(a==='prev'){cur=addD(cur,-1);rHeute();return}
+  if(a==='next'){if(cur<today()){cur=addD(cur,1);rHeute()}return}
+  if(a==='today'){cur=today();rHeute();return}
+  if(a==='dset'){const d=ed(cur);d[f]=d[f]===val?(f==='bleed'||f==='move'?0:null):val;clean(cur);save(true);rHeute();return}
+  if(a==='dtog'){const d=ed(cur),arr=d[f],i=arr.indexOf(v);if(i>=0)arr.splice(i,1);else arr.push(v);clean(cur);save(true);rHeute();return}
+  if(a==='dzero'){const d=ed(cur);if(d.pain==null)d.pain=0;if(d.bloat==null)d.bloat=0;save(true);toast('Als beschwerdefrei eingetragen');rHeute();return}
+  if(a==='drt'){drT=v;rHeute();return}
+  if(a==='dadd'){const d=ed(cur),ml=Number(v);if(!Array.isArray(d.dr))d.dr=[];d.dr.push({t:drT,ml});save(true);toast(`+${ml} ml ${drName(drT)}`);rHeute();return}
+  if(a==='dundo'){const d=ed(cur);if(d.dr&&d.dr.length){const x=d.dr.pop();clean(cur);save(true);toast(`${x.ml} ml ${drName(x.t)} entfernt`)}rHeute();return}
+  if(a==='new'){openSheet(b.dataset.k);return}
+  if(a==='edit'){openSheet(null,v);return}
+  if(a==='eset'&&draft){syncDraft();draft[f]=draft[f]===val?null:val;reSheet();return}
+  if(a==='etog'&&draft){syncDraft();const arr=draft[f],i=arr.indexOf(v);if(i>=0)arr.splice(i,1);else arr.push(v);reSheet();return}
+  if(a==='food'&&draft){syncDraft();draft.txt=draft.txt.trim()?draft.txt.trim().replace(/,$/,'')+', '+v:v;reSheet();return}
+  if(a==='esave'&&draft){saveSheet();return}
+  if(a==='edel'&&draft){if(b.dataset.c){S.ev=S.ev.filter(x=>x.id!==draft.id);save();closeS();rHeute()}else{b.dataset.c='1';b.textContent='Wirklich löschen?'}return}
+  if(a==='eclose'){closeS();return}
+  if(a==='goto'){cur=v;show('heute');return}
+  if(a==='cal'){const[y,m]=calM.split('-').map(Number),d=new Date(y,m-1+Number(v),1);calM=d.getFullYear()+'-'+pad(d.getMonth()+1);rVerlauf();return}
+  if(a==='range'){rng=v;rAnalyse();return}
+  if(a==='exp'){exportData(v);return}
+  if(a==='copy'){copyData(v);return}
+  if(a==='imp'){const t=$('#imptxt');if(t&&t.value.trim())importText(t.value.trim());else toast('Bitte zuerst den Inhalt einfügen');return}
+  if(a==='setsave'){const sp=id=>[...new Set(($(id).value||'').split(',').map(s=>s.trim()).filter(Boolean))];const m=sp('#s-meds'),fo=sp('#s-foods'),g=parseInt(($('#s-goal').value||'').replace(/\D/g,''),10);if(m.length)S.set.meds=m;if(fo.length)S.set.foods=fo;if(g>=300&&g<=6000)S.set.drinkGoal=g;save();rDaten();return}
+  if(a==='wipe'){if(b.dataset.c){S=norm(null);save();cur=today();rDaten();toast('Alle Daten gelöscht')}else{b.dataset.c='1';b.textContent='Ja, wirklich alles löschen'}return}
+});
+document.addEventListener('input',e=>{if(e.target.id==='note'){const d=ed(cur);d.note=e.target.value;clean(cur);clearTimeout(noteT);noteT=setTimeout(()=>save(true),400)}});
+document.addEventListener('change',e=>{if(e.target.id==='impf'&&e.target.files&&e.target.files[0]){const r=new FileReader();r.onload=()=>importText(String(r.result||''));r.onerror=()=>toast('Datei konnte nicht gelesen werden');r.readAsText(e.target.files[0])}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeS()});
+
+load();cur=today();calM=cur.slice(0,7);
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{})}catch(e){}
+show(location.hash.slice(1));
+try{if(window.claude&&typeof window.claude.use==='function')window.claude.use('downloads').then(ns=>{dlNS=ns||null;if(view==='daten')rDaten()},()=>{})}catch(e){}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "name": "Bauch- und Zyklustagebuch",
+  "short_name": "Bauchtagebuch",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fbfafc",
+  "theme_color": "#6a2c63",
+  "lang": "de",
+  "icons": [
+    { "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
